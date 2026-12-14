@@ -8,7 +8,7 @@ import { Request } from 'express';
 import { UsersService } from '../users/users.service';
 import { AUTH_COOKIE } from './auth.constants';
 import { AuthService } from './auth.service';
-import { TokenPurpose } from './auth.types';
+import { LocalDevRequest, localDevUser, TokenPurpose } from './auth.types';
 
 function extractToken(req: Request): string | undefined {
   const cookies = (req as Request & { cookies?: Record<string, string> })
@@ -30,7 +30,13 @@ function makeGuard(required: TokenPurpose, verifyUserExists: boolean) {
     ) {}
 
     async canActivate(context: ExecutionContext): Promise<boolean> {
-      const req = context.switchToHttp().getRequest<Request>();
+      const req = context
+        .switchToHttp()
+        .getRequest<Request & LocalDevRequest>();
+      if (required === 'auth' && req[localDevUser]) {
+        (req as Request & { user?: unknown }).user = req[localDevUser];
+        return true;
+      }
       const token = extractToken(req);
       if (!token) {
         throw new UnauthorizedException('Not authenticated.');

@@ -493,11 +493,15 @@
    */
   async function getVaultKey() {
     if (activeVaultKey) return activeVaultKey;
-    let b64;
-    try {
-      b64 = sessionStorage.getItem(SESSION_KEY);
-    } catch (e) {
-      b64 = null;
+    // The isolated dev dashboard supplies a disposable local key. Never reuse
+    // any tab session key in that mode, or save the dev key to sessionStorage.
+    let b64 = document.body?.dataset.localDevVaultKey;
+    if (!b64) {
+      try {
+        b64 = sessionStorage.getItem(SESSION_KEY);
+      } catch (e) {
+        b64 = null;
+      }
     }
     if (!b64) return null;
     const bytes = b64ToBytes(b64);

@@ -3011,14 +3011,12 @@ async function renderPdf(tab, body) {
 let excalidrawLoading = null;
 function ensureExcalidraw() {
   if (window.ExcalidrawEditor) return Promise.resolve();
-  if (excalidrawLoading) return excalidrawLoading;
-  excalidrawLoading = new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = bundleUrl('excalidraw-bundle.js');
-    s.onload = () => resolve();
-    s.onerror = () => reject(new Error('Failed to load Excalidraw editor.'));
-    document.body.appendChild(s);
-  });
+  if (!excalidrawLoading) {
+    excalidrawLoading = import(bundleUrl('excalidraw-bundle.js')).catch((error) => {
+      excalidrawLoading = null;
+      throw error;
+    });
+  }
   return excalidrawLoading;
 }
 
@@ -4757,7 +4755,7 @@ document.querySelectorAll('[data-mobile-back]').forEach((btn) => {
   });
 })();
 
-$('#logout-btn').addEventListener('click', async () => {
+$('#logout-btn')?.addEventListener('click', async () => {
   await api('POST', '/auth/logout');
   // Forget the vault key so it can't be reused by a later session in this tab.
   window.WOCrypto.clearVaultKey();
@@ -5640,7 +5638,7 @@ document.querySelectorAll('.email-copy').forEach((btn) => {
 $('#dashboard-overlay').addEventListener('click', (e) => {
   if (e.target === $('#dashboard-overlay')) closeDashboard();
 });
-$('#delete-account-btn').addEventListener('click', deleteAccount);
+$('#delete-account-btn')?.addEventListener('click', deleteAccount);
 $('#change-password-btn').addEventListener('click', openChangePassword);
 $('#change-password-close').addEventListener('click', closeChangePassword);
 $('#cp-cancel').addEventListener('click', closeChangePassword);

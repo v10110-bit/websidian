@@ -4,7 +4,9 @@
   <%- include('partials/head', { title: 'websidian' }) %>
   <link rel="stylesheet" href="/public/js/excalidraw-bundle.css?v=<%= v %>" />
 </head>
+<% const devVault = typeof localDevVaultKey !== 'undefined' && localDevVaultKey; %>
 <body class="app" data-username="<%= username %>"
+      <% if (devVault) { %>data-local-dev-vault-key="<%= devVault %>"<% } %>
       data-user-storage="<%= typeof userStorageEnabled !== 'undefined' && userStorageEnabled ? '1' : '' %>"
       data-storage-configured="<%= typeof storageConfigured !== 'undefined' && storageConfigured ? '1' : '' %>"
       data-contact="<%= typeof contactEmail !== 'undefined' ? contactEmail : '' %>">
@@ -14,7 +16,9 @@
     <button id="search-open-btn" class="icon-btn search-open-btn" type="button" title="Search" aria-label="Search" data-i18n-attr="title:search_button;aria-label:search_button"><i class="bi bi-search"></i></button>
     <div class="topbar-right">
       <button id="account-btn" class="user" title="Settings" data-i18n-attr="title:open_settings"><i class="bi bi-person-circle"></i> <span class="user-name"><%= username %></span></button>
+      <% if (!devVault) { %>
       <button id="logout-btn" class="btn-ghost"><i class="bi bi-box-arrow-right"></i> <span class="btn-label" data-i18n="logout">Logout</span></button>
+      <% } %>
     </div>
   </header>
 
@@ -380,7 +384,9 @@
           <button class="settings-nav-item" type="button" data-pane="chat" role="tab"><i class="bi bi-chat-dots"></i> <span data-i18n="nav_chat">Chat</span></button>
           <% } %>
           <button class="settings-nav-item" type="button" data-pane="plan" role="tab" hidden><i class="bi bi-stars"></i> <span data-i18n="plan">Plan</span></button>
+          <% if (!devVault) { %>
           <button class="settings-nav-item" type="button" data-pane="security" role="tab"><i class="bi bi-shield-lock"></i> <span data-i18n="security">Security</span></button>
+          <% } %>
           <button class="settings-nav-item" type="button" data-pane="account" role="tab"><i class="bi bi-person-gear"></i> <span data-i18n="nav_account">Account</span></button>
         </nav>
         <% if (typeof appVersion !== 'undefined' && appVersion) { %>
@@ -650,11 +656,13 @@
             <p id="daily-path-note" class="settings-hint" hidden></p>
           </div>
 
+          <% if (!devVault) { %>
           <div class="settings-group danger-zone">
             <h3 class="settings-group-title"><i class="bi bi-exclamation-triangle"></i> <span data-i18n="danger_zone">Danger zone</span></h3>
             <p class="settings-hint" data-i18n="delete_account_hint">Deleting your account permanently removes all your notes, files and account data. This cannot be undone.</p>
             <button id="delete-account-btn" class="btn-danger"><i class="bi bi-trash"></i> <span data-i18n="delete_account">Delete account</span></button>
           </div>
+          <% } %>
         </section>
 
         <div class="settings-no-results" id="settings-no-results" hidden>

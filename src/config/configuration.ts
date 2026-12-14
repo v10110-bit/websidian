@@ -1,5 +1,11 @@
 import { readFileSync } from 'fs';
 import { isAbsolute, join, resolve } from 'path';
+import {
+  localDevMode,
+  localDevOrigin,
+  localDevPort,
+  localDevRoot,
+} from './local-dev';
 
 const DRIVERS = ['local', 's3', 'webdav'] as const;
 const WEBDAV_AUTH_TYPES = ['auto', 'password', 'digest', 'none'] as const;
@@ -366,7 +372,9 @@ function buildStorageConfig(driver: StorageDriver): StorageConfig {
 }
 
 export default (): { app: AppConfig } => {
-  const rawDataRoot = process.env.DATA_ROOT?.trim() || './data';
+  const rawDataRoot = localDevMode
+    ? localDevRoot
+    : process.env.DATA_ROOT?.trim() || './data';
   const dataRoot = isAbsolute(rawDataRoot)
     ? rawDataRoot
     : resolve(process.cwd(), rawDataRoot);
@@ -404,12 +412,12 @@ export default (): { app: AppConfig } => {
   // (BILLING_ENABLED) drives the tier structure and dashboard UI. Defaults to
   // on only when a Stripe secret key is present. When billing is off,
   // STORAGE_QUOTA_GB is the allowance every account gets (free == max vault).
-  const stripeSecretKey = readSecret('STRIPE_SECRET_KEY')?.trim() || '';
+  const stripeSecretKey = localDevMode
+    ? ''
+    : readSecret('STRIPE_SECRET_KEY')?.trim() || '';
   const hasStripeSecret = Boolean(stripeSecretKey);
-  const billingEnabled = parseBool(
-    process.env.BILLING_ENABLED,
-    hasStripeSecret,
-  );
+  const billingEnabled =
+    !localDevMode && parseBool(process.env.BILLING_ENABLED, hasStripeSecret);
 
   // Single paid plan ("plus"): its size (GB) and suggested donation are
   // configurable. STORAGE_PLUS_GB defaults to 3 GB. The donation is a voluntary
@@ -419,29 +427,39 @@ export default (): { app: AppConfig } => {
 
   // Public base URL of this app, used for redirects and as the default CORS
   // origin when CORS_ORIGINS is not explicitly set.
-  const appUrl = (
-    process.env.APP_URL?.trim() || 'http://localhost:3065'
-  ).replace(/\/+$/, '');
+  const appUrl = localDevMode
+    ? localDevOrigin
+    : (process.env.APP_URL?.trim() || 'http://localhost:3065').replace(
+        /\/+$/,
+        '',
+      );
 
   // Allowed cross-origin browser origins. Defaults to the app's own URL so
   // only this domain can call the backend from a browser.
-  const corsOrigins = parseList(process.env.CORS_ORIGINS);
+  const corsOrigins = localDevMode ? [] : parseList(process.env.CORS_ORIGINS);
   const resolvedCorsOrigins = corsOrigins.length > 0 ? corsOrigins : [appUrl];
 
-  const storageDriver = parseStorageDriver(process.env.STORAGE_DRIVER);
-  const userStorageEnabled = parseBool(process.env.USER_STORAGE_ENABLED, false);
+  const storageDriver = localDevMode
+    ? 'local'
+    : parseStorageDriver(process.env.STORAGE_DRIVER);
+  const userStorageEnabled =
+    !localDevMode && parseBool(process.env.USER_STORAGE_ENABLED, false);
   // Managed storage is offered only when bring-your-own is on and the global
   // backend is an S3 bucket the operator connected via the S3_* env vars.
   const managedStorageAvailable = userStorageEnabled && storageDriver === 's3';
 
   return {
     app: {
-      port: parseInt(process.env.PORT ?? '3065', 10),
-      jwtSecret:
-        readSecret('JWT_SECRET')?.trim() || 'insecure-dev-secret-change-me',
+      port: localDevMode
+        ? localDevPort
+        : parseInt(process.env.PORT ?? '3065', 10),
+      jwtSecret: localDevMode
+        ? ''
+        : readSecret('JWT_SECRET')?.trim() || 'insecure-dev-secret-change-me',
       jwtExpiresIn: process.env.JWT_EXPIRES_IN?.trim() || '7d',
       dataRoot,
-      allowRegistration: parseBool(process.env.ALLOW_REGISTRATION, true),
+      allowRegistration:
+        !localDevMode && parseBool(process.env.ALLOW_REGISTRATION, true),
       maxRegistrations: parseNumber(process.env.MAX_REGISTRATIONS, 0),
       cookieSecure: parseBool(process.env.COOKIE_SECURE, false),
       corsOrigins: resolvedCorsOrigins,
@@ -481,19 +499,20 @@ export default (): { app: AppConfig } => {
         appUrl,
       },
       database: {
-        type: parseDatabaseType(process.env.DB_TYPE),
+        type: localDevMode ? 'sqlite' : parseDatabaseType(process.env.DB_TYPE),
         postgres: {
           host: process.env.DB_HOST?.trim() || 'localhost',
           port: parseInt(process.env.DB_PORT ?? '5432', 10),
           username: process.env.DB_USERNAME?.trim() || 'postgres',
-          password: readSecret('DB_PASSWORD') ?? '',
+          password: localDevMode ? '' : (readSecret('DB_PASSWORD') ?? ''),
           database: process.env.DB_DATABASE?.trim() || 'web_obsidian',
           ssl: parseBool(process.env.DB_SSL, false),
         },
       },
       encryption: {
-        enabled: parseBool(process.env.ENCRYPTION_ENABLED, true),
-        key: readSecret('ENCRYPTION_KEY')?.trim() || '',
+        enabled:
+          !localDevMode && parseBool(process.env.ENCRYPTION_ENABLED, true),
+        key: localDevMode ? '' : readSecret('ENCRYPTION_KEY')?.trim() || '',
       },
       storage: buildStorageConfig(storageDriver),
       userStorageEnabled,
@@ -536,7 +555,7 @@ export default (): { app: AppConfig } => {
       // End-to-end encrypted chat. On by default; the gateway only relays
       // ciphertext it cannot read. Undelivered envelopes for offline recipients
       // are purged after CHAT_PENDING_TTL_DAYS (floor of 1).
-      chatEnabled: parseBool(process.env.CHAT_ENABLED, true),
+      chatEnabled: !localDevMode && parseBool(process.env.CHAT_ENABLED, true),
       chatPendingTtlDays: Math.max(
         1,
         parseNumber(process.env.CHAT_PENDING_TTL_DAYS, 30),

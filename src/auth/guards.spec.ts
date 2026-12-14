@@ -2,13 +2,17 @@ import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
 import { UsersService } from '../users/users.service';
 import { AUTH_COOKIE } from './auth.constants';
 import { AuthService } from './auth.service';
-import { JwtPayload } from './auth.types';
+import { AuthenticatedUser, JwtPayload, localDevUser } from './auth.types';
 import { JwtAuthGuard, PendingAuthGuard } from './guards';
 
 describe('auth guards', () => {
   let auth: { verifyToken: jest.Mock };
   let users: { findById: jest.Mock };
-  let req: { cookies?: Record<string, string>; user?: unknown };
+  let req: {
+    cookies?: Record<string, string>;
+    user?: unknown;
+    [localDevUser]?: AuthenticatedUser;
+  };
 
   const context = (): ExecutionContext =>
     ({
@@ -40,6 +44,15 @@ describe('auth guards', () => {
     );
 
   describe('JwtAuthGuard', () => {
+    it('uses the dev middleware identity without reading a token', async () => {
+      const identity = { id: 1, username: 'local-dev', storageId: 'dev-vault' };
+      req = { [localDevUser]: identity };
+
+      await expect(makeJwtGuard().canActivate(context())).resolves.toBe(true);
+      expect(req.user).toEqual(identity);
+      expect(auth.verifyToken).not.toHaveBeenCalled();
+    });
+
     it('rejects when no cookie is present', async () => {
       req = {};
       await expect(makeJwtGuard().canActivate(context())).rejects.toThrow(
@@ -87,6 +100,15 @@ describe('auth guards', () => {
   });
 
   describe('PendingAuthGuard', () => {
+    it('does not use the dev identity for pending authentication', async () => {
+      req = {
+        [localDevUser]: { id: 1, username: 'local-dev', storageId: 'dev' },
+      };
+      await expect(makePendingGuard().canActivate(context())).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
     it('accepts a pending token without checking the user row', async () => {
       auth.verifyToken.mockReturnValue(payload('pending'));
 

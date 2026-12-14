@@ -10,6 +10,7 @@ import { ChatBlock } from './chat/chat-block.entity';
 import { ChatModule } from './chat/chat.module';
 import { PendingMessage } from './chat/pending-message.entity';
 import configuration, { AppConfig, databaseFile } from './config/configuration';
+import { localDevMode } from './config/local-dev';
 import { StorageModule } from './storage/storage.module';
 import { BlacklistedUser } from './users/blacklisted-user.entity';
 import { PrivilegedUser } from './users/privileged-user.entity';
@@ -30,6 +31,7 @@ const ENTITIES = [
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      ignoreEnvFile: localDevMode,
       load: [configuration],
     }),
     ScheduleModule.forRoot(),
@@ -67,7 +69,7 @@ const ENTITIES = [
     VaultModule,
     AccountModule,
     BillingModule,
-    ChatModule,
+    ...(localDevMode ? [] : [ChatModule]),
     ViewsModule,
   ],
 })
