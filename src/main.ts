@@ -12,13 +12,20 @@ import { join } from 'path';
 import { AppModule } from './app.module';
 import { AUTH_COOKIE } from './auth/auth.constants';
 import { AuthService } from './auth/auth.service';
+import {
+  createLocalDevMiddleware,
+  prepareLocalDevDirectory,
+} from './auth/local-dev';
 import { AppConfig } from './config/configuration';
+import { localDevHost, localDevMode, localDevOrigin } from './config/local-dev';
 import { parseUploadExcludePatterns } from './common/upload-exclude';
 import { registerColumnEncryptor } from './storage/encrypted-column.transformer';
 import { EncryptionService } from './storage/encryption.service';
 import { setupTus, TUS_HEADERS } from './upload/tus.setup';
+import { UsersService } from './users/users.service';
 
 async function bootstrap() {
+  if (localDevMode) prepareLocalDevDirectory();
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bodyParser: false,
   });
@@ -28,11 +35,15 @@ async function bootstrap() {
   // Wire encrypted DB columns to the active encryption service before any
   // database read/write occurs.
   registerColumnEncryptor(app.get(EncryptionService));
-
-  // Real-time chat runs over a native WebSocket gateway (path /ws/chat). It
-  // shares the HTTP server, so it coexists with the tus upload mount and the
-  // Express routes on their own upgrade path.
-  app.useWebSocketAdapter(new WsAdapter(app));
+  if (localDevMode) {
+    app.use(await createLocalDevMiddleware(app.get(UsersService)));
+    app.use('/auth', (_req: express.Request, res: express.Response) =>
+      res.status(404).end(),
+    );
+  } else {
+    // Chat shares the HTTP server on its own WebSocket upgrade path.
+    app.useWebSocketAdapter(new WsAdapter(app));
+  }
 
   const bodyLimit = `${appConfig.maxUploadSizeMb}mb`;
   app.use(express.json({ limit: bodyLimit }));
@@ -199,7 +210,11 @@ async function bootstrap() {
   // browser and streamed into the vault on completion. See src/upload/tus.setup.
   setupTus(app);
 
-  const server = await app.listen(appConfig.port);
+  const server = localDevMode
+    ? await app.listen(appConfig.port, localDevHost)
+    : await app.listen(appConfig.port);
+  if (localDevMode)
+    console.log(`Local development dashboard: ${localDevOrigin}`);
 
   // Large folder/zip imports stream thousands of files to storage within a
   // single request and can legitimately run for many minutes. Node's default

@@ -25,6 +25,25 @@ const WOCrypto = window.WOCrypto;
 const hasSubtle = !!(window.crypto && window.crypto.subtle);
 const cryptoIt = hasSubtle ? it : it.skip;
 
+cryptoIt('unlocks an isolated dev vault without using the tab session key', async () => {
+  const devKey = Buffer.alloc(32, 4).toString('base64');
+  const sessionKey = Buffer.alloc(32, 5).toString('base64');
+  document.body.dataset.localDevVaultKey = devKey;
+  sessionStorage.setItem('wo.vk', sessionKey);
+  try {
+    const key = await WOCrypto.getVaultKey();
+    const ciphertext = await WOCrypto.encryptTextToB64(key, 'dev note');
+    const expected = await WOCrypto.importVaultKey(Buffer.from(devKey, 'base64'));
+    await expect(WOCrypto.decryptB64ToText(expected, ciphertext)).resolves.toBe(
+      'dev note',
+    );
+    expect(sessionStorage.getItem('wo.vk')).toBe(sessionKey);
+  } finally {
+    delete document.body.dataset.localDevVaultKey;
+    WOCrypto.clearVaultKey();
+  }
+});
+
 describe('chat path helpers', () => {
   it('builds the conversation folder + file + images dir', () => {
     expect(WOUtil.chatDir('bob')).toBe('chats/bob');

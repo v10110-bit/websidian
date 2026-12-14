@@ -8,6 +8,8 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { AUTH_COOKIE } from '../auth/auth.constants';
 import { AuthService } from '../auth/auth.service';
+import { LocalDevRequest, localDevUser } from '../auth/auth.types';
+import { localDevMode, localDevRoot } from '../config/local-dev';
 import { resolveUploadPath } from '../common/path-safety';
 import {
   buildUploadExcludeMatcher,
@@ -29,8 +31,9 @@ const MAX_UPLOAD_BYTES = MAX_UPLOAD_FILE_MB * 1024 * 1024;
 
 // Where tus assembles incomplete uploads. Each chunk PATCH appends to the file
 // here; on completion we stream it into the user's vault and delete the temp.
-const TUS_TMP_DIR =
-  process.env.TUS_TMP_DIR?.trim() || join(tmpdir(), 'websidian-tus');
+const TUS_TMP_DIR = localDevMode
+  ? join(localDevRoot, 'tus')
+  : process.env.TUS_TMP_DIR?.trim() || join(tmpdir(), 'websidian-tus');
 
 // tus protocol headers that must survive the Cloudflare proxy / CORS. Advertised
 // by the tus server and also added to the Nest CORS config in main.ts.
@@ -59,7 +62,7 @@ function readCookie(req: IncomingMessage, name: string): string | undefined {
 }
 
 /** Request decorated by onIncomingRequest with the authenticated username. */
-type TusRequest = IncomingMessage & { woUsername?: string };
+type TusRequest = LocalDevRequest & { woUsername?: string };
 
 /**
  * Stand up the tus resumable-upload server and mount it on the raw Express
@@ -121,6 +124,10 @@ export function setupTus(app: NestExpressApplication): void {
     // Authenticate every tus request from the auth cookie (httpOnly JWT). A bad
     // or missing token aborts the request with 401 before any bytes are stored.
     onIncomingRequest: async (req: TusRequest, _res, _uploadId) => {
+      if (req[localDevUser]) {
+        req.woUsername = req[localDevUser].username;
+        return;
+      }
       const token = readCookie(req, AUTH_COOKIE);
       if (!token) {
         throw Object.assign(new Error('Not authenticated.'), {

@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Request, Response } from 'express';
 import { AUTH_COOKIE } from '../auth/auth.constants';
 import { AuthService } from '../auth/auth.service';
+import { LocalDevRequest, localDevUser } from '../auth/auth.types';
 import { AppConfig } from '../config/configuration';
 import { UsersService } from '../users/users.service';
 
@@ -19,6 +20,8 @@ export class PagesController {
   }
 
   private currentUsername(req: Request): string | null {
+    const devUser = (req as Request & LocalDevRequest)[localDevUser];
+    if (devUser) return devUser.username;
     const cookies = (req as Request & { cookies?: Record<string, string> })
       .cookies;
     const token = cookies?.[AUTH_COOKIE];

@@ -4,23 +4,27 @@ const fs = require('fs');
 const path = require('path');
 
 async function main() {
+  const excalidrawDir = path.join('node_modules', '@excalidraw', 'excalidraw');
+  const { version } = JSON.parse(
+    fs.readFileSync(path.join(excalidrawDir, 'package.json'), 'utf8'),
+  );
+  const excalidrawAssets = `vendor/excalidraw/${version}`;
   await esbuild.build({
-    entryPoints: ['client/excalidraw-entry.js'],
+    entryPoints: { 'js/excalidraw-bundle': 'client/excalidraw-entry.js' },
     bundle: true,
-    format: 'iife',
-    outfile: 'public/js/excalidraw-bundle.js',
+    // Keep lazy locales, export workers, and Mermaid as separate modules.
+    format: 'esm',
+    splitting: true,
+    outdir: 'public',
+    chunkNames: `${excalidrawAssets}/chunks/[name]-[hash]`,
+    assetNames: `${excalidrawAssets}/assets/[name]-[hash]`,
     minify: true,
     sourcemap: false,
     conditions: ['production'],
-    // @excalidraw/excalidraw's main.js branches on process.env.IS_PREACT /
-    // NODE_ENV. Replace those literals at build time; the banner shim then
-    // guarantees any remaining runtime `process.env.*` access resolves instead
-    // of throwing "process is not defined" in the browser.
-    define: {
-      'process.env.NODE_ENV': '"production"',
-      'process.env.IS_PREACT': '"false"',
+    define: { 'process.env.NODE_ENV': '"production"' },
+    banner: {
+      js: `if (typeof window !== 'undefined') window.EXCALIDRAW_ASSET_PATH = '/public/${excalidrawAssets}/';`,
     },
-    banner: { js: 'window.process = window.process || { env: {} };' },
     loader: {
       '.woff2': 'file',
       '.woff': 'file',
@@ -29,21 +33,14 @@ async function main() {
     logLevel: 'info',
   });
 
-  // Copy Excalidraw runtime assets (fonts, locales) for offline use. These are
-  // loaded at runtime from window.EXCALIDRAW_ASSET_PATH. In @excalidraw >=0.17
-  // they live under dist/excalidraw-assets (older versions used dist/prod).
-  const src = path.join(
-    'node_modules',
-    '@excalidraw',
-    'excalidraw',
-    'dist',
-    'excalidraw-assets',
+  // Runtime font requests resolve beneath EXCALIDRAW_ASSET_PATH. Version
+  // these paths because static files are served with immutable caching.
+  fs.cpSync(
+    path.join(excalidrawDir, 'dist', 'prod', 'fonts'),
+    path.join('public', excalidrawAssets, 'fonts'),
+    { recursive: true },
   );
-  const dest = path.join('public', 'vendor', 'excalidraw');
-  fs.rmSync(dest, { recursive: true, force: true });
-  fs.mkdirSync(dest, { recursive: true });
-  fs.cpSync(src, dest, { recursive: true });
-  console.log('Excalidraw bundle + assets ready.');
+  console.log('Excalidraw modules, stylesheet, and fonts ready.');
 
   // Copy Bootstrap Icons (CSS + fonts) for offline use.
   const biSrc = path.join('node_modules', 'bootstrap-icons', 'font');

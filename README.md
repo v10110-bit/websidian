@@ -294,6 +294,20 @@ shown secret) into an authenticator app, and confirm the 6-digit code. During
 sign-up you are shown a **one-time recovery key** — save it before continuing;
 it is the only way to regain access if you forget your password.
 
+### Local development without login
+
+After installing dependencies, run `npm run dev:local` and open
+**http://127.0.0.1:3066**. It builds the browser bundles, watches the server
+source, and opens directly to the dashboard with a single local dev account.
+No signup, password, 2FA, token, or auth cookie is needed. Rerun
+`npm run build:client` after changing the bundled client sources.
+
+The database, vault, and its automatically loaded key are stored in the
+Git-ignored `.websidian-dev/` directory. The dev server knows that key, so
+use sample data only. It binds to loopback, ignores `.env`, and uses SQLite
+and local storage with chat and billing off. Do not proxy or expose it.
+Normal starts, including Docker, still use the standard authentication flow.
+
 ## Run with Docker
 
 The published image targets **ARM (linux/arm64)** for Raspberry Pi and other

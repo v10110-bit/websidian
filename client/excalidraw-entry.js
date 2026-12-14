@@ -2,12 +2,8 @@
 // Exposes a tiny global API used by public/js/app.js to mount an Excalidraw
 // editor for `.excalidraw` files and serialize the scene back to JSON.
 
-// Serve fonts/locales from the locally copied assets (offline-friendly).
-window.EXCALIDRAW_ASSET_PATH = '/public/vendor/excalidraw/';
-
 import { Excalidraw, serializeAsJSON } from '@excalidraw/excalidraw';
-// @excalidraw/excalidraw >=0.17 ships no separate index.css — its styles are
-// inlined in the JS bundle and injected at runtime, so no CSS import is needed.
+import '@excalidraw/excalidraw/index.css';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 

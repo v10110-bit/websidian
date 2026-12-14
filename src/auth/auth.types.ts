@@ -16,3 +16,10 @@ export interface AuthenticatedUser {
   /** Opaque storage namespace id used for all vault storage operations. */
   storageId: string;
 }
+
+// Set only by the loopback dev middleware, never read from a client header.
+export const localDevUser = Symbol('localDevUser');
+export type LocalDevRequest = IncomingMessage & {
+  [localDevUser]?: AuthenticatedUser;
+};
+import type { IncomingMessage } from 'http';
